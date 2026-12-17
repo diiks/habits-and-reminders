@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#365f68">
+  <meta name="theme-color" content="#1a2a33">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="HABITS">
@@ -15,8 +15,8 @@
 </head>
 <body>
 
-<div class="ambient ambient-one"></div>
-<div class="ambient ambient-two"></div>
+<div class="bg-image"></div>
+<div class="bg-overlay"></div>
 
 <div class="app">
 
@@ -25,7 +25,6 @@
       <span class="brand-mark">H</span>
       <span>HABITS</span>
     </div>
-    <button class="icon-button" id="settingsBtn" aria-label="Настройки">⚙</button>
   </header>
 
   <main id="mainContent">
@@ -37,7 +36,7 @@
           <span class="eyebrow">КАЖДЫЙ ДЕНЬ</span>
           <h1>Привычки</h1>
         </div>
-        <button class="primary-button" id="addHabitBtn" type="button">＋ Добавить</button>
+        <button class="primary-button" id="addHabitBtn" type="button">＋</button>
       </div>
 
       <div class="glass card today-card">
@@ -54,7 +53,7 @@
       </div>
 
       <div id="habitsList" class="list-container"></div>
-      <div id="habitsEmpty" class="empty-state">Пока нет привычек. Нажми «＋ Добавить».</div>
+      <div id="habitsEmpty" class="empty-state">Пока нет привычек. Нажми «＋».</div>
     </section>
 
     <!-- НАПОМИНАНИЯ -->
@@ -64,16 +63,24 @@
           <span class="eyebrow">ПО ДАТАМ</span>
           <h1>Напоминания</h1>
         </div>
-        <button class="primary-button" id="addReminderBtn" type="button">＋ Добавить</button>
+        <button class="primary-button" id="addReminderBtn" type="button">＋</button>
       </div>
 
-      <div class="glass card reminder-today-card">
-        <span class="eyebrow">СЕГОДНЯ И БЛИЖАЙШИЕ</span>
-        <div id="upcomingReminders" class="upcoming-list"></div>
+      <div class="glass card calendar-card">
+        <div class="calendar-header">
+          <button class="icon-button" id="prevMonth" type="button" aria-label="Предыдущий месяц">‹</button>
+          <span id="calendarMonthLabel">—</span>
+          <button class="icon-button" id="nextMonth" type="button" aria-label="Следующий месяц">›</button>
+        </div>
+        <div class="calendar-weekdays">
+          <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
       </div>
 
+      <div class="selected-date-label" id="selectedDateLabel">Выбери день</div>
       <div id="remindersList" class="list-container"></div>
-      <div id="remindersEmpty" class="empty-state">Пока нет напоминаний.</div>
+      <div id="remindersEmpty" class="empty-state">На этот день напоминаний нет.</div>
     </section>
 
   </main>
@@ -105,8 +112,7 @@
       <h2 id="habitModalTitle">Новая привычка</h2>
       <button type="button" class="close-button" data-close>×</button>
     </div>
-    <label>Название<input id="inputHabitName" required maxlength="80" placeholder="Например: Выпить витамины"></label>
-    <label>Заметка (необязательно)<input id="inputHabitNote" maxlength="140" placeholder="Пара слов для себя"></label>
+    <label>Название<input id="inputHabitName" required maxlength="80" placeholder="Название привычки"></label>
     <button class="primary-button" type="submit">Сохранить</button>
   </form>
 </dialog>
@@ -119,21 +125,9 @@
       <button type="button" class="close-button" data-close>×</button>
     </div>
     <label>Дата<input id="inputReminderDate" type="date" required></label>
-    <label>Текст<input id="inputReminderText" required maxlength="160" placeholder="Например: Позвонить врачу"></label>
+    <label>Текст<input id="inputReminderText" required maxlength="160" placeholder="Текст напоминания"></label>
     <button class="primary-button" type="submit">Сохранить</button>
   </form>
-</dialog>
-
-<!-- НАСТРОЙКИ -->
-<dialog id="settingsDialog" class="modal glass">
-  <div class="modal-heading">
-    <h2>Настройки</h2>
-    <button class="close-button" data-close type="button">×</button>
-  </div>
-  <button class="secondary-button" id="exportBtn" type="button">Экспортировать данные</button>
-  <button class="secondary-button" id="importBtn" type="button">Импортировать данные</button>
-  <input type="file" id="importFile" accept=".json,application/json" hidden>
-  <p class="form-hint">Данные хранятся на этом устройстве.</p>
 </dialog>
 
 <div id="toast" class="toast"></div>
