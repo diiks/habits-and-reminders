@@ -1,10 +1,5 @@
 'use strict';
 
-/* =========================================
-   HABITS & REMINDERS
-   Local storage
-========================================= */
-
 const STORAGE_KEYS = {
   habits: 'habitsTracker.habits',
   reminders: 'habitsTracker.reminders'
@@ -17,6 +12,9 @@ let reminders = [];
 let editingHabitId = null;
 let editingReminderId = null;
 let toastTimer = null;
+
+let calendarMonth = new Date();
+let selectedDate = todayKey();
 
 function uid() {
   return crypto.randomUUID
@@ -41,13 +39,6 @@ function formatDateRu(key) {
     day: 'numeric',
     month: 'long',
     year: 'numeric'
-  });
-}
-
-function shortDateRu(key) {
-  return new Date(`${key}T12:00:00`).toLocaleDateString('ru-RU', {
-    day: 'numeric',
-    month: 'short'
   });
 }
 
@@ -101,6 +92,16 @@ function closeDialog(id) {
   else dialog.removeAttribute('open');
 }
 
+function setText(id, value) {
+  const el = $(id);
+  if (el) el.textContent = value;
+}
+
+function setValue(id, value) {
+  const el = $(id);
+  if (el) el.value = value ?? '';
+}
+
 /* =========================================
    HABITS
 ========================================= */
@@ -113,15 +114,20 @@ function habitStreak(habit) {
   const dates = new Set(habit.completedDates || []);
   let streak = 0;
   const cursor = new Date();
-  // Если сегодня ещё не отмечено — считаем серию до вчера
-  if (!dates.has(dateKey(cursor))) {
-    cursor.setDate(cursor.getDate() - 1);
-  }
+  if (!dates.has(dateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
   while (dates.has(dateKey(cursor))) {
     streak += 1;
     cursor.setDate(cursor.getDate() - 1);
   }
   return streak;
+}
+
+function pluralDays(n) {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'день';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'дня';
+  return 'дней';
 }
 
 function renderHabits() {
@@ -136,9 +142,7 @@ function renderHabits() {
   setText('todayDateLabel', formatDateRu(today));
   setText('todayProgressLabel', `${doneToday} / ${total}`);
   const fill = $('todayProgressFill');
-  if (fill) {
-    fill.style.width = total ? `${doneToday / total * 100}%` : '0%';
-  }
+  if (fill) fill.style.width = total ? `${doneToday / total * 100}%` : '0%';
 
   empty?.classList.toggle('hidden', total > 0);
 
@@ -155,11 +159,11 @@ function renderHabits() {
           <button class="habit-check ${done ? 'done' : ''}"
             data-toggle-habit="${habit.id}" type="button"
             aria-label="${done ? 'Отменить выполнение' : 'Отметить выполненным'}">
-            ${done ? '✓' : ''}
+            ${done ? '🔥' : ''}
           </button>
           <div class="habit-main">
             <strong>${escapeHTML(habit.name)}</strong>
-            <small class="habit-done-label">${escapeHTML(streakLabel)}${habit.note ? ' · ' + escapeHTML(habit.note) : ''}</small>
+            <small>${escapeHTML(streakLabel)}</small>
           </div>
           <div class="habit-actions">
             <button class="row-icon-button" data-edit-habit="${habit.id}" type="button" aria-label="Изменить">✎</button>
@@ -169,14 +173,6 @@ function renderHabits() {
       </article>
     `;
   }).join('');
-}
-
-function pluralDays(n) {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'день';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'дня';
-  return 'дней';
 }
 
 function toggleHabit(id) {
@@ -190,7 +186,7 @@ function toggleHabit(id) {
     showToast('Отметка снята');
   } else {
     habit.completedDates.push(today);
-    showToast('Привычка выполнена ✓');
+    showToast('Привычка выполнена 🔥');
   }
   saveData();
   renderHabits();
@@ -202,17 +198,13 @@ function openHabitDialog(id = null) {
 
   setText('habitModalTitle', habit ? 'Изменить привычку' : 'Новая привычка');
   $('habitForm')?.reset();
-  if (habit) {
-    setValue('inputHabitName', habit.name);
-    setValue('inputHabitNote', habit.note || '');
-  }
+  if (habit) setValue('inputHabitName', habit.name);
   openDialog('habitDialog');
 }
 
 function saveHabitFromForm(event) {
   event.preventDefault();
   const name = $('inputHabitName').value.trim();
-  const note = $('inputHabitNote').value.trim();
   if (!name) {
     showToast('Введи название привычки');
     return;
@@ -220,15 +212,11 @@ function saveHabitFromForm(event) {
 
   if (editingHabitId) {
     const habit = habits.find(item => item.id === editingHabitId);
-    if (habit) {
-      habit.name = name;
-      habit.note = note;
-    }
+    if (habit) habit.name = name;
   } else {
     habits.push({
       id: uid(),
       name,
-      note,
       completedDates: [],
       createdAt: new Date().toISOString()
     });
@@ -253,79 +241,76 @@ function deleteHabit(id) {
    REMINDERS
 ========================================= */
 
-function reminderStatus(reminder) {
+function renderCalendar() {
+  const grid = $('calendarGrid');
+  const label = $('calendarMonthLabel');
+  if (!grid) return;
+
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+
+  label.textContent = calendarMonth.toLocaleDateString('ru-RU', {
+    month: 'long',
+    year: 'numeric'
+  });
+
+  const firstDay = new Date(year, month, 1);
+  const startWeekday = (firstDay.getDay() + 6) % 7; // Пн = 0
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const reminderDates = new Set(reminders.map(item => item.date));
   const today = todayKey();
-  if (reminder.done) return 'done';
-  if (reminder.date < today) return 'overdue';
-  if (reminder.date === today) return 'today';
-  return 'future';
+
+  let html = '';
+  for (let i = 0; i < startWeekday; i++) {
+    html += '<div class="calendar-day empty"></div>';
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const classes = ['calendar-day'];
+    if (key === today) classes.push('today');
+    if (key === selectedDate) classes.push('selected');
+    html += `
+      <button class="${classes.join(' ')}" data-calendar-day="${key}" type="button">
+        ${day}
+        ${reminderDates.has(key) ? '<span class="dot"></span>' : ''}
+      </button>
+    `;
+  }
+  grid.innerHTML = html;
 }
 
 function renderReminders() {
   const list = $('remindersList');
   const empty = $('remindersEmpty');
-  const upcoming = $('upcomingReminders');
   if (!list) return;
 
-  const sorted = [...reminders].sort((a, b) =>
-    a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
-  );
+  setText('selectedDateLabel', formatDateRu(selectedDate));
 
-  const active = sorted.filter(item => !item.done);
-  const done = sorted.filter(item => item.done);
+  const dayReminders = reminders
+    .filter(item => item.date === selectedDate)
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 
-  empty?.classList.toggle('hidden', sorted.length > 0);
+  empty?.classList.toggle('hidden', dayReminders.length > 0);
 
-  // Ближайшие (сегодня и в будущем, не выполненные)
-  const upcomingItems = active
-    .filter(item => item.date >= todayKey())
-    .slice(0, 3);
-
-  if (upcoming) {
-    if (!upcomingItems.length) {
-      upcoming.innerHTML = '<p class="form-hint">На сегодня и ближайшие дни напоминаний нет.</p>';
-    } else {
-      upcoming.innerHTML = upcomingItems.map(item => `
-        <div class="upcoming-item">
-          <div class="reminder-main">
-            <strong>${escapeHTML(item.text)}</strong>
-            <small>${item.date === todayKey() ? 'Сегодня' : formatDateRu(item.date)}</small>
-          </div>
+  list.innerHTML = dayReminders.map(item => `
+    <article class="list-item reminder-card" data-reminder-id="${item.id}">
+      <div class="reminder-row">
+        <button class="habit-check ${item.done ? 'done' : ''}"
+          data-toggle-reminder="${item.id}" type="button"
+          aria-label="${item.done ? 'Снять отметку' : 'Отметить выполненным'}">
+          ${item.done ? '✅' : ''}
+        </button>
+        <div class="reminder-main">
+          <strong>${escapeHTML(item.text)}</strong>
         </div>
-      `).join('');
-    }
-  }
-
-  const renderRow = (item) => {
-    const status = reminderStatus(item);
-    const dateLabel = item.date === todayKey()
-      ? 'Сегодня'
-      : formatDateRu(item.date);
-    return `
-      <article class="list-item reminder-card" data-reminder-id="${item.id}">
-        <div class="reminder-row ${status}">
-          <button class="habit-check ${item.done ? 'done' : ''}"
-            data-toggle-reminder="${item.id}" type="button"
-            aria-label="${item.done ? 'Снять отметку' : 'Отметить выполненным'}">
-            ${item.done ? '✓' : ''}
-          </button>
-          <div class="reminder-main">
-            <strong>${escapeHTML(item.text)}</strong>
-            <small class="reminder-date">${escapeHTML(dateLabel)}</small>
-          </div>
-          <div class="reminder-actions">
-            <button class="row-icon-button" data-edit-reminder="${item.id}" type="button" aria-label="Изменить">✎</button>
-            <button class="row-icon-button" data-delete-reminder="${item.id}" type="button" aria-label="Удалить">×</button>
-          </div>
+        <div class="reminder-actions">
+          <button class="row-icon-button" data-edit-reminder="${item.id}" type="button" aria-label="Изменить">✎</button>
+          <button class="row-icon-button" data-delete-reminder="${item.id}" type="button" aria-label="Удалить">×</button>
         </div>
-      </article>
-    `;
-  };
-
-  list.innerHTML = [
-    ...active.map(renderRow),
-    ...done.map(renderRow)
-  ].join('');
+      </div>
+    </article>
+  `).join('');
 }
 
 function toggleReminder(id) {
@@ -334,7 +319,7 @@ function toggleReminder(id) {
   reminder.done = !reminder.done;
   saveData();
   renderReminders();
-  showToast(reminder.done ? 'Напоминание выполнено ✓' : 'Отметка снята');
+  showToast(reminder.done ? 'Выполнено ✅' : 'Отметка снята');
 }
 
 function openReminderDialog(id = null) {
@@ -347,7 +332,7 @@ function openReminderDialog(id = null) {
     setValue('inputReminderDate', reminder.date);
     setValue('inputReminderText', reminder.text);
   } else {
-    setValue('inputReminderDate', todayKey());
+    setValue('inputReminderDate', selectedDate);
   }
   openDialog('reminderDialog');
 }
@@ -378,8 +363,10 @@ function saveReminderFromForm(event) {
   }
 
   editingReminderId = null;
+  selectedDate = date;
   saveData();
   closeDialog('reminderDialog');
+  renderCalendar();
   renderReminders();
   showToast('Напоминание сохранено');
 }
@@ -388,56 +375,9 @@ function deleteReminder(id) {
   if (!confirm('Удалить напоминание?')) return;
   reminders = reminders.filter(item => item.id !== id);
   saveData();
+  renderCalendar();
   renderReminders();
   showToast('Напоминание удалено');
-}
-
-/* =========================================
-   EXPORT / IMPORT
-========================================= */
-
-function exportData() {
-  const data = {
-    app: 'HABITS TRACKER',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    habits,
-    reminders
-  };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `habits-backup-${todayKey()}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast('Резервная копия создана');
-}
-
-function importData(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const data = JSON.parse(String(reader.result));
-      if (!data || data.app !== 'HABITS TRACKER') {
-        throw new Error('Неизвестный формат файла');
-      }
-      if (!Array.isArray(data.habits) || !Array.isArray(data.reminders)) {
-        throw new Error('В файле отсутствуют нужные разделы');
-      }
-      if (!confirm('Импорт заменит текущие данные. Продолжить?')) return;
-      habits = data.habits;
-      reminders = data.reminders;
-      saveData();
-      renderHabits();
-      renderReminders();
-      showToast('Данные восстановлены');
-    } catch (error) {
-      showToast(error.message || 'Не удалось прочитать файл');
-    }
-  };
-  reader.readAsText(file);
 }
 
 /* =========================================
@@ -454,20 +394,6 @@ function showPage(pageId) {
 }
 
 /* =========================================
-   HELPERS
-========================================= */
-
-function setText(id, value) {
-  const el = $(id);
-  if (el) el.textContent = value;
-}
-
-function setValue(id, value) {
-  const el = $(id);
-  if (el) el.value = value ?? '';
-}
-
-/* =========================================
    EVENTS
 ========================================= */
 
@@ -478,12 +404,13 @@ function bindEvents() {
   $('addReminderBtn')?.addEventListener('click', () => openReminderDialog());
   $('reminderForm')?.addEventListener('submit', saveReminderFromForm);
 
-  $('settingsBtn')?.addEventListener('click', () => openDialog('settingsDialog'));
-  $('exportBtn')?.addEventListener('click', exportData);
-  $('importBtn')?.addEventListener('click', () => $('importFile')?.click());
-  $('importFile')?.addEventListener('change', event => {
-    importData(event.target.files?.[0]);
-    event.target.value = '';
+  $('prevMonth')?.addEventListener('click', () => {
+    calendarMonth.setMonth(calendarMonth.getMonth() - 1);
+    renderCalendar();
+  });
+  $('nextMonth')?.addEventListener('click', () => {
+    calendarMonth.setMonth(calendarMonth.getMonth() + 1);
+    renderCalendar();
   });
 
   document.querySelectorAll('[data-page]').forEach(button => {
@@ -501,6 +428,12 @@ function bindEvents() {
     if (target.dataset.toggleReminder) toggleReminder(target.dataset.toggleReminder);
     if (target.dataset.editReminder) openReminderDialog(target.dataset.editReminder);
     if (target.dataset.deleteReminder) deleteReminder(target.dataset.deleteReminder);
+
+    if (target.dataset.calendarDay) {
+      selectedDate = target.dataset.calendarDay;
+      renderCalendar();
+      renderReminders();
+    }
 
     if (target.hasAttribute('data-close')) {
       const dialog = target.closest('dialog');
@@ -523,6 +456,7 @@ function startApp() {
   loadData();
   bindEvents();
   renderHabits();
+  renderCalendar();
   renderReminders();
 
   if ('serviceWorker' in navigator) {
