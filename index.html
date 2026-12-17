@@ -113,6 +113,14 @@
       <button type="button" class="close-button" data-close>×</button>
     </div>
     <label>Название<input id="inputHabitName" required maxlength="80" placeholder="Название привычки"></label>
+    <label>Раздел
+      <select id="inputHabitGroup">
+        <option value="">Без раздела</option>
+      </select>
+    </label>
+    <label>Новый раздел (необязательно)
+      <input id="inputNewGroup" maxlength="40" placeholder="Например: Утро">
+    </label>
     <button class="primary-button" type="submit">Сохранить</button>
   </form>
 </dialog>
