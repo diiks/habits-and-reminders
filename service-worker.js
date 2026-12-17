@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'habits-tracker-v5';
+const CACHE_NAME = 'habits-tracker-v6';
 const APP_FILES = [
   './', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './bg.jpg',
