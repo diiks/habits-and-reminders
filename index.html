@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#365f68">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="HABITS">
+  <meta name="description" content="Привычки на каждый день и напоминания по датам">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>HABITS & REMINDERS</title>
+</head>
+<body>
+
+<div class="ambient ambient-one"></div>
+<div class="ambient ambient-two"></div>
+
+<div class="app">
+
+  <header class="topbar glass">
+    <div class="brand">
+      <span class="brand-mark">H</span>
+      <span>HABITS</span>
+    </div>
+    <button class="icon-button" id="settingsBtn" aria-label="Настройки">⚙</button>
+  </header>
+
+  <main id="mainContent">
+
+    <!-- ПРИВЫЧКИ -->
+    <section class="page active" id="habitsPage">
+      <div class="page-heading">
+        <div>
+          <span class="eyebrow">КАЖДЫЙ ДЕНЬ</span>
+          <h1>Привычки</h1>
+        </div>
+        <button class="primary-button" id="addHabitBtn" type="button">＋ Добавить</button>
+      </div>
+
+      <div class="glass card today-card">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">СЕГОДНЯ</span>
+            <h2 id="todayDateLabel">—</h2>
+          </div>
+          <div class="today-progress-number" id="todayProgressLabel">0 / 0</div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="todayProgressFill"></div>
+        </div>
+      </div>
+
+      <div id="habitsList" class="list-container"></div>
+      <div id="habitsEmpty" class="empty-state">Пока нет привычек. Нажми «＋ Добавить».</div>
+    </section>
+
+    <!-- НАПОМИНАНИЯ -->
+    <section class="page" id="remindersPage">
+      <div class="page-heading">
+        <div>
+          <span class="eyebrow">ПО ДАТАМ</span>
+          <h1>Напоминания</h1>
+        </div>
+        <button class="primary-button" id="addReminderBtn" type="button">＋ Добавить</button>
+      </div>
+
+      <div class="glass card reminder-today-card">
+        <span class="eyebrow">СЕГОДНЯ И БЛИЖАЙШИЕ</span>
+        <div id="upcomingReminders" class="upcoming-list"></div>
+      </div>
+
+      <div id="remindersList" class="list-container"></div>
+      <div id="remindersEmpty" class="empty-state">Пока нет напоминаний.</div>
+    </section>
+
+  </main>
+
+  <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+  <nav class="bottom-nav glass" aria-label="Основная навигация">
+    <button class="nav-item active" data-page="habitsPage" type="button" aria-label="Привычки">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 12.5 9.2 17.7 20 6.5"/>
+      </svg>
+      <small>Привычки</small>
+    </button>
+
+    <button class="nav-item" data-page="remindersPage" type="button" aria-label="Напоминания">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/>
+        <path d="M10 20a2 2 0 0 0 4 0"/>
+      </svg>
+      <small>Напоминания</small>
+    </button>
+  </nav>
+
+</div>
+
+<!-- ОКНО ПРИВЫЧКИ -->
+<dialog id="habitDialog" class="modal glass">
+  <form id="habitForm">
+    <div class="modal-heading">
+      <h2 id="habitModalTitle">Новая привычка</h2>
+      <button type="button" class="close-button" data-close>×</button>
+    </div>
+    <label>Название<input id="inputHabitName" required maxlength="80" placeholder="Например: Выпить витамины"></label>
+    <label>Заметка (необязательно)<input id="inputHabitNote" maxlength="140" placeholder="Пара слов для себя"></label>
+    <button class="primary-button" type="submit">Сохранить</button>
+  </form>
+</dialog>
+
+<!-- ОКНО НАПОМИНАНИЯ -->
+<dialog id="reminderDialog" class="modal glass">
+  <form id="reminderForm">
+    <div class="modal-heading">
+      <h2 id="reminderModalTitle">Новое напоминание</h2>
+      <button type="button" class="close-button" data-close>×</button>
+    </div>
+    <label>Дата<input id="inputReminderDate" type="date" required></label>
+    <label>Текст<input id="inputReminderText" required maxlength="160" placeholder="Например: Позвонить врачу"></label>
+    <button class="primary-button" type="submit">Сохранить</button>
+  </form>
+</dialog>
+
+<!-- НАСТРОЙКИ -->
+<dialog id="settingsDialog" class="modal glass">
+  <div class="modal-heading">
+    <h2>Настройки</h2>
+    <button class="close-button" data-close type="button">×</button>
+  </div>
+  <button class="secondary-button" id="exportBtn" type="button">Экспортировать данные</button>
+  <button class="secondary-button" id="importBtn" type="button">Импортировать данные</button>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+  <p class="form-hint">Данные хранятся на этом устройстве.</p>
+</dialog>
+
+<div id="toast" class="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
