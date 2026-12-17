@@ -2,13 +2,15 @@
 
 const STORAGE_KEYS = {
   habits: 'habitsTracker.habits',
-  reminders: 'habitsTracker.reminders'
+  reminders: 'habitsTracker.reminders',
+  openGroups: 'habitsTracker.openGroups'
 };
 
 const $ = (id) => document.getElementById(id);
 
 let habits = [];
 let reminders = [];
+let openGroups = {};
 let editingHabitId = null;
 let editingReminderId = null;
 let toastTimer = null;
@@ -56,17 +58,21 @@ function loadData() {
   try {
     habits = JSON.parse(localStorage.getItem(STORAGE_KEYS.habits) || '[]');
     reminders = JSON.parse(localStorage.getItem(STORAGE_KEYS.reminders) || '[]');
+    openGroups = JSON.parse(localStorage.getItem(STORAGE_KEYS.openGroups) || '{}');
   } catch {
     habits = [];
     reminders = [];
+    openGroups = {};
   }
   if (!Array.isArray(habits)) habits = [];
   if (!Array.isArray(reminders)) reminders = [];
+  if (!openGroups || typeof openGroups !== 'object') openGroups = {};
 }
 
 function saveData() {
   localStorage.setItem(STORAGE_KEYS.habits, JSON.stringify(habits));
   localStorage.setItem(STORAGE_KEYS.reminders, JSON.stringify(reminders));
+  localStorage.setItem(STORAGE_KEYS.openGroups, JSON.stringify(openGroups));
 }
 
 function showToast(message) {
@@ -103,7 +109,7 @@ function setValue(id, value) {
 }
 
 /* =========================================
-   HABITS
+   HABITS + GROUPS
 ========================================= */
 
 function isHabitDoneToday(habit) {
@@ -130,6 +136,29 @@ function pluralDays(n) {
   return 'дней';
 }
 
+function getGroups() {
+  const set = new Set();
+  habits.forEach(h => {
+    const g = (h.group || '').trim();
+    if (g) set.add(g);
+  });
+  return [...set].sort((a, b) => a.localeCompare(b, 'ru'));
+}
+
+function fillGroupSelect() {
+  const select = $('inputHabitGroup');
+  if (!select) return;
+
+  const groups = getGroups();
+  const current = select.value;
+  select.innerHTML =
+    '<option value="">Без раздела</option>' +
+    groups.map(g => `<option value="${escapeHTML(g)}">${escapeHTML(g)}</option>`).join('');
+
+  if (groups.includes(current)) select.value = current;
+  else select.value = '';
+}
+
 function renderHabits() {
   const container = $('habitsList');
   const empty = $('habitsEmpty');
@@ -146,33 +175,73 @@ function renderHabits() {
 
   empty?.classList.toggle('hidden', total > 0);
 
-  container.innerHTML = habits.map(habit => {
-    const done = isHabitDoneToday(habit);
-    const streak = habitStreak(habit);
-    const streakLabel = streak > 0
-      ? `Серия: ${streak} ${pluralDays(streak)}`
-      : 'Серия: пока 0';
+  const groups = getGroups();
+  const grouped = new Map();
+  grouped.set('', habits.filter(h => !(h.group || '').trim()));
+  groups.forEach(g => {
+    grouped.set(g, habits.filter(h => (h.group || '').trim() === g));
+  });
 
-    return `
-      <article class="list-item habit-card ${done ? 'done' : ''}" data-habit-id="${habit.id}">
-        <div class="habit-row">
-          <button class="habit-check ${done ? 'done' : ''}"
-            data-toggle-habit="${habit.id}" type="button"
-            aria-label="${done ? 'Отменить выполнение' : 'Отметить выполненным'}">
-            ${done ? '🔥' : ''}
-          </button>
-          <div class="habit-main">
-            <strong>${escapeHTML(habit.name)}</strong>
-            <small>${escapeHTML(streakLabel)}</small>
-          </div>
-          <div class="habit-actions">
-            <button class="row-icon-button" data-edit-habit="${habit.id}" type="button" aria-label="Изменить">✎</button>
-            <button class="row-icon-button" data-delete-habit="${habit.id}" type="button" aria-label="Удалить">×</button>
-          </div>
+  const sections = [];
+  if (grouped.get('').length) {
+    sections.push(renderGroup('', 'Без раздела', grouped.get('')));
+  }
+  groups.forEach(g => {
+    sections.push(renderGroup(g, g, grouped.get(g)));
+  });
+
+  container.innerHTML = sections.join('');
+}
+
+function renderGroup(key, title, list) {
+  const isOpen = !!openGroups[key];
+  const total = list.length;
+  const done = list.filter(isHabitDoneToday).length;
+
+  return `
+    <section class="group-card ${isOpen ? 'open' : ''}" data-group-card="${escapeHTML(key)}">
+      <button class="group-header" data-toggle-group="${escapeHTML(key)}" type="button">
+        <span class="group-title">
+          <strong>${escapeHTML(title)}</strong>
+          <small>${done} / ${total} сегодня</small>
+        </span>
+        <span class="group-chevron">▾</span>
+      </button>
+      ${isOpen ? `
+        <div class="group-body">
+          ${list.map(renderHabitCard).join('')}
         </div>
-      </article>
-    `;
-  }).join('');
+      ` : ''}
+    </section>
+  `;
+}
+
+function renderHabitCard(habit) {
+  const done = isHabitDoneToday(habit);
+  const streak = habitStreak(habit);
+  const streakLabel = streak > 0
+    ? `Серия: ${streak} ${pluralDays(streak)}`
+    : 'Серия: пока 0';
+
+  return `
+    <article class="list-item habit-card ${done ? 'done' : ''}" data-habit-id="${habit.id}">
+      <div class="habit-row">
+        <button class="habit-check ${done ? 'done' : ''}"
+          data-toggle-habit="${habit.id}" type="button"
+          aria-label="${done ? 'Отменить выполнение' : 'Отметить выполненным'}">
+          ${done ? '🔥' : ''}
+        </button>
+        <div class="habit-main">
+          <strong>${escapeHTML(habit.name)}</strong>
+          <small>${escapeHTML(streakLabel)}</small>
+        </div>
+        <div class="habit-actions">
+          <button class="row-icon-button" data-edit-habit="${habit.id}" type="button" aria-label="Изменить">✎</button>
+          <button class="row-icon-button" data-delete-habit="${habit.id}" type="button" aria-label="Удалить">×</button>
+        </div>
+      </div>
+    </article>
+  `;
 }
 
 function toggleHabit(id) {
@@ -192,19 +261,34 @@ function toggleHabit(id) {
   renderHabits();
 }
 
+function toggleGroup(key) {
+  openGroups[key] = !openGroups[key];
+  saveData();
+  renderHabits();
+}
+
 function openHabitDialog(id = null) {
   editingHabitId = id;
   const habit = id ? habits.find(item => item.id === id) : null;
 
   setText('habitModalTitle', habit ? 'Изменить привычку' : 'Новая привычка');
   $('habitForm')?.reset();
-  if (habit) setValue('inputHabitName', habit.name);
+  fillGroupSelect();
+
+  if (habit) {
+    setValue('inputHabitName', habit.name);
+    setValue('inputHabitGroup', habit.group || '');
+  }
   openDialog('habitDialog');
 }
 
 function saveHabitFromForm(event) {
   event.preventDefault();
   const name = $('inputHabitName').value.trim();
+  const newGroup = $('inputNewGroup').value.trim();
+  const selectedGroup = $('inputHabitGroup').value;
+  const group = newGroup || selectedGroup || '';
+
   if (!name) {
     showToast('Введи название привычки');
     return;
@@ -212,11 +296,15 @@ function saveHabitFromForm(event) {
 
   if (editingHabitId) {
     const habit = habits.find(item => item.id === editingHabitId);
-    if (habit) habit.name = name;
+    if (habit) {
+      habit.name = name;
+      habit.group = group;
+    }
   } else {
     habits.push({
       id: uid(),
       name,
+      group,
       completedDates: [],
       createdAt: new Date().toISOString()
     });
@@ -238,7 +326,7 @@ function deleteHabit(id) {
 }
 
 /* =========================================
-   REMINDERS
+   REMINDERS (без изменений)
 ========================================= */
 
 function renderCalendar() {
@@ -255,16 +343,14 @@ function renderCalendar() {
   });
 
   const firstDay = new Date(year, month, 1);
-  const startWeekday = (firstDay.getDay() + 6) % 7; // Пн = 0
+  const startWeekday = (firstDay.getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
   const reminderDates = new Set(reminders.map(item => item.date));
   const today = todayKey();
 
   let html = '';
-  for (let i = 0; i < startWeekday; i++) {
-    html += '<div class="calendar-day empty"></div>';
-  }
+  for (let i = 0; i < startWeekday; i++) html += '<div class="calendar-day empty"></div>';
   for (let day = 1; day <= daysInMonth; day++) {
     const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const classes = ['calendar-day'];
@@ -420,6 +506,11 @@ function bindEvents() {
   document.addEventListener('click', event => {
     const target = event.target.closest('button');
     if (!target) return;
+
+    if (target.dataset.toggleGroup !== undefined) {
+      toggleGroup(target.dataset.toggleGroup);
+      return;
+    }
 
     if (target.dataset.toggleHabit) toggleHabit(target.dataset.toggleHabit);
     if (target.dataset.editHabit) openHabitDialog(target.dataset.editHabit);
