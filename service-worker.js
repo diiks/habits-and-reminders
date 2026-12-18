@@ -1,9 +1,10 @@
 'use strict';
 
-const CACHE_NAME = 'habits-tracker-v7';
+const CACHE_NAME = 'habits-tracker-v8';
 const APP_FILES = [
   './', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './bg.jpg',
+  './group-bg.jpg',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'
 ];
 
