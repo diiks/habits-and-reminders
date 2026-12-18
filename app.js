@@ -204,7 +204,7 @@ function renderHabits() {
 }
 
 function renderGroup(key, title, list, special = false) {
-  const isOpen = special ? true : !!openGroups[key];
+  const isOpen = !!openGroups[key];
   const total = list.length;
   const done = list.filter(isHabitDoneToday).length;
 
@@ -266,7 +266,6 @@ function toggleHabit(id) {
   const habit = habits.find(item => item.id === id);
   if (!habit) return;
 
-  // Удаляшки: после отметки привычка удаляется навсегда
   if ((habit.group || '').trim() === SPECIAL_GROUP) {
     habits = habits.filter(item => item.id !== id);
     saveData();
@@ -290,7 +289,6 @@ function toggleHabit(id) {
 }
 
 function toggleGroup(key) {
-  if (key === SPECIAL_GROUP) return;
   openGroups[key] = !openGroups[key];
   saveData();
   renderHabits();
