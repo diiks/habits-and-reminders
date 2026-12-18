@@ -6,6 +6,8 @@ const STORAGE_KEYS = {
   openGroups: 'habitsTracker.openGroups'
 };
 
+const SPECIAL_GROUP = 'Удаляшки';
+
 const $ = (id) => document.getElementById(id);
 
 let habits = [];
@@ -140,7 +142,7 @@ function getGroups() {
   const set = new Set();
   habits.forEach(h => {
     const g = (h.group || '').trim();
-    if (g) set.add(g);
+    if (g && g !== SPECIAL_GROUP) set.add(g);
   });
   return [...set].sort((a, b) => a.localeCompare(b, 'ru'));
 }
@@ -152,11 +154,15 @@ function fillGroupSelect() {
   const groups = getGroups();
   const current = select.value;
   select.innerHTML =
+    `<option value="${escapeHTML(SPECIAL_GROUP)}">${escapeHTML(SPECIAL_GROUP)}</option>` +
     '<option value="">Без раздела</option>' +
     groups.map(g => `<option value="${escapeHTML(g)}">${escapeHTML(g)}</option>`).join('');
 
-  if (groups.includes(current)) select.value = current;
-  else select.value = '';
+  if (current === SPECIAL_GROUP || groups.includes(current) || current === '') {
+    select.value = current;
+  } else {
+    select.value = SPECIAL_GROUP;
+  }
 }
 
 function renderHabits() {
@@ -177,12 +183,16 @@ function renderHabits() {
 
   const groups = getGroups();
   const grouped = new Map();
+
+  grouped.set(SPECIAL_GROUP, habits.filter(h => (h.group || '').trim() === SPECIAL_GROUP));
   grouped.set('', habits.filter(h => !(h.group || '').trim()));
   groups.forEach(g => {
     grouped.set(g, habits.filter(h => (h.group || '').trim() === g));
   });
 
   const sections = [];
+  sections.push(renderGroup(SPECIAL_GROUP, SPECIAL_GROUP, grouped.get(SPECIAL_GROUP), true));
+
   if (grouped.get('').length) {
     sections.push(renderGroup('', 'Без раздела', grouped.get('')));
   }
@@ -193,13 +203,19 @@ function renderHabits() {
   container.innerHTML = sections.join('');
 }
 
-function renderGroup(key, title, list) {
-  const isOpen = !!openGroups[key];
+function renderGroup(key, title, list, special = false) {
+  const isOpen = special ? true : !!openGroups[key];
   const total = list.length;
   const done = list.filter(isHabitDoneToday).length;
 
+  const cardClass = [
+    'group-card',
+    isOpen ? 'open' : '',
+    special ? 'special' : ''
+  ].filter(Boolean).join(' ');
+
   return `
-    <section class="group-card ${isOpen ? 'open' : ''}" data-group-card="${escapeHTML(key)}">
+    <section class="${cardClass}" data-group-card="${escapeHTML(key)}">
       <button class="group-header" data-toggle-group="${escapeHTML(key)}" type="button">
         <span class="group-title">
           <strong>${escapeHTML(title)}</strong>
@@ -209,7 +225,9 @@ function renderGroup(key, title, list) {
       </button>
       ${isOpen ? `
         <div class="group-body">
-          ${list.map(renderHabitCard).join('')}
+          ${list.length
+            ? list.map(renderHabitCard).join('')
+            : '<div class="empty-state" style="padding:14px 8px">Пусто — добавь задачу в этот раздел</div>'}
         </div>
       ` : ''}
     </section>
@@ -247,6 +265,16 @@ function renderHabitCard(habit) {
 function toggleHabit(id) {
   const habit = habits.find(item => item.id === id);
   if (!habit) return;
+
+  // Удаляшки: после отметки привычка удаляется навсегда
+  if ((habit.group || '').trim() === SPECIAL_GROUP) {
+    habits = habits.filter(item => item.id !== id);
+    saveData();
+    renderHabits();
+    showToast('Сделано и удалено 🔥');
+    return;
+  }
+
   habit.completedDates = habit.completedDates || [];
   const today = todayKey();
   const index = habit.completedDates.indexOf(today);
@@ -262,6 +290,7 @@ function toggleHabit(id) {
 }
 
 function toggleGroup(key) {
+  if (key === SPECIAL_GROUP) return;
   openGroups[key] = !openGroups[key];
   saveData();
   renderHabits();
@@ -278,6 +307,9 @@ function openHabitDialog(id = null) {
   if (habit) {
     setValue('inputHabitName', habit.name);
     setValue('inputHabitGroup', habit.group || '');
+    setValue('inputNewGroup', '');
+  } else {
+    setValue('inputHabitGroup', SPECIAL_GROUP);
   }
   openDialog('habitDialog');
 }
@@ -326,7 +358,7 @@ function deleteHabit(id) {
 }
 
 /* =========================================
-   REMINDERS (без изменений)
+   REMINDERS
 ========================================= */
 
 function renderCalendar() {
