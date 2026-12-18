@@ -39,10 +39,7 @@ body {
 /* ФОН */
 .bg-image {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  top: 0; left: 0; right: 0; bottom: 0;
   width: 100%;
   height: 100vh;
   height: 100svh;
@@ -59,10 +56,7 @@ body {
 
 .bg-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  top: 0; left: 0; right: 0; bottom: 0;
   width: 100%;
   height: 100vh;
   height: 100svh;
@@ -249,20 +243,53 @@ h3 { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
   transition: width .25s ease-out;
 }
 
-/* РАЗДЕЛЫ ПРИВЫЧЕК */
+/* РАЗДЕЛЫ С ФОНОВОЙ КАРТИНКОЙ */
 .group-card {
+  position: relative;
   border-radius: 21px;
   border: 1px solid var(--border);
-  background: linear-gradient(145deg,
-    rgba(255, 255, 255, .13),
-    rgba(255, 255, 255, .05));
+  overflow: hidden;
+  margin-bottom: 12px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .18),
     0 7px 18px rgba(0, 15, 20, .2);
   -webkit-backdrop-filter: blur(15px);
   backdrop-filter: blur(15px);
-  margin-bottom: 12px;
-  overflow: hidden;
+  background:
+    linear-gradient(145deg,
+      rgba(255, 255, 255, .13),
+      rgba(255, 255, 255, .05));
+}
+
+/* Общий фон раздела: картинка + полупрозрачный слой */
+.group-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: url('./group-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: .28;
+  pointer-events: none;
+}
+
+.group-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(145deg,
+    rgba(255, 255, 255, .10),
+    rgba(10, 20, 28, .35));
+  pointer-events: none;
+}
+
+.group-header,
+.group-body {
+  position: relative;
+  z-index: 1;
 }
 
 .group-header {
@@ -304,7 +331,7 @@ h3 { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, .22);
+  background: rgba(0, 0, 0, .28);
   border: 1px solid var(--border);
   font-size: 16px;
   line-height: 1;
@@ -325,6 +352,15 @@ h3 { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
 @keyframes groupOpen {
   from { opacity: .5; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Раздел «Удаляшки» — чуть выделяется */
+.group-card.special .group-title strong {
+  color: #ffe1a8;
+}
+
+.group-card.special .group-chevron {
+  background: rgba(120, 70, 20, .35);
 }
 
 .list-container { display: grid; gap: 10px; }
